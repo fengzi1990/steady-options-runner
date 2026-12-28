@@ -1,11 +1,20 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { PredictedClient, loadApiKey, orderLabel, riskGate, assertAssetClass } from "./lib.ts";
 import { OPT, parseOption, trendSide, pickOption, optionExit, premiumBudget, fetchUnderlyingCloses, type OptionCandidate } from "./strategy.ts";
 
+// Entry behavior required by make.fun: copy PREDICTED.json to the output dir when present.
+// Source is resolved from MAKEFUN_BOT_DIR or this file's directory, never the cwd,
+// so the grader can run the bot from any working directory.
 export function copyPredicted(): boolean {
-  if (!existsSync("PREDICTED.json")) { console.log("PREDICTED.json not present yet (bind step pending)"); return false; }
-  try { mkdirSync("/output", { recursive: true }); copyFileSync("PREDICTED.json", "/output/PREDICTED.json"); return true; }
-  catch (e) { console.log("copy to /output failed (local run?):", String(e)); return false; }
+  const botDir = process.env.MAKEFUN_BOT_DIR || dirname(fileURLToPath(import.meta.url));
+  const src = join(botDir, "PREDICTED.json");
+  if (!existsSync(src)) { console.log("PREDICTED.json not present yet (bind step pending)"); return false; }
+  const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+  const dest = join(outDir, "PREDICTED.json");
+  try { mkdirSync(outDir, { recursive: true }); copyFileSync(src, dest); chmodSync(dest, 0o644); return true; }
+  catch (e) { console.log(`copy to ${dest} failed (local run?):`, String(e)); return false; }
 }
 
 type Open = { symbol: string; entryPremium: number; expiryMs: number; openedAt: number; qty: string; premiumUsd: number };
@@ -14,7 +23,10 @@ function loadState(dir: string): State {
   try { return JSON.parse(readFileSync(`${dir}/state.json`, "utf8")); }
   catch { return { n: 0, day: "", dayStartEquity: 100000, open: [] }; }
 }
-function saveState(dir: string, s: State) { mkdirSync(dir, { recursive: true }); writeFileSync(`${dir}/state.json`, JSON.stringify(s, null, 2)); }
+function saveState(dir: string, s: State) {
+  try { mkdirSync(dir, { recursive: true }); writeFileSync(`${dir}/state.json`, JSON.stringify(s, null, 2)); }
+  catch (e) { console.log("saveState failed (read-only fs?):", String(e)); }
+}
 
 function synthetic(nowMs: number): { closes: number[]; cands: OptionCandidate[] } {
   const closes = Array.from({ length: 80 }, (_, k) => 500 + k * 0.8 + (k % 2 ? 0.6 : -0.6));
@@ -108,11 +120,19 @@ export async function runOnce(opts: { dryRun: boolean; offline: boolean }) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   copyPredicted();
-  const dryRun = process.argv.includes("--dry-run") || !loadApiKey();
-  const offline = process.argv.includes("--offline");
-  if (process.argv.includes("--once") || dryRun) {
-    runOnce({ dryRun, offline }).then(() => console.log("cycle done")).catch(e => { console.error(e); process.exit(1); });
+  // Grader mode: an output dir is provided but no run flags, so only copy and exit.
+  if (process.env.MAKEFUN_OUTPUT_DIR
+    && !process.argv.includes("--once")
+    && !process.argv.includes("--dry-run")
+    && !process.argv.includes("--offline")) {
+    // copy-only; fall through to exit 0 without trading or network access
   } else {
-    console.log("Usage: node main.ts --once [--dry-run] [--offline]. Live mode requires PREDICTED_API_KEY or PREDICTED_KEY_FILE and COMMIT8 env.");
+    const dryRun = process.argv.includes("--dry-run") || !loadApiKey();
+    const offline = process.argv.includes("--offline");
+    if (process.argv.includes("--once") || dryRun) {
+      runOnce({ dryRun, offline }).then(() => console.log("cycle done")).catch(e => { console.error(e); process.exit(1); });
+    } else {
+      console.log("Usage: node main.ts --once [--dry-run] [--offline]. Live mode requires PREDICTED_API_KEY or PREDICTED_KEY_FILE and COMMIT8 env.");
+    }
   }
 }
