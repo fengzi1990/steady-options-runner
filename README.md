@@ -48,6 +48,32 @@ Zero third-party dependencies; Node 22.18+ built-ins only (fetch/crypto/fs).
 State lives in `./state/` (gitignored) and is reconciled against the API
 each cycle, so restarts do not duplicate orders.
 
+## Risk & operations notes
+
+- Long premium caps the loss at the premium paid, but it does not make the
+  trade safe: theta decay and an implied-volatility drop after an event can
+  halve a contract's value while the underlying barely moves. The 7-21 day
+  expiry window, 0.25-0.45 delta band, and 48h max hold are chosen so the
+  position is a directional bet, not a slow bleed against time decay.
+- The spread check (<= 15% of mid) matters as much as the signal. A wide
+  option spread means the +40% / -35% premium exits are measured from a mid
+  price nobody will actually trade at, so entries that fail the spread test
+  are skipped rather than chased with a market order.
+- Contract multiplier is the sizing trap: a US listed option normally
+  controls 100 shares while a Deribit contract is quoted per coin, so a
+  misread multiplier turns a capped $300-600 premium budget into a position
+  orders of magnitude larger. Verify the multiplier and premium units from
+  the first live instrument read and first fill, and keep size at the low
+  end of the band until a round-trip exit has confirmed the numbers.
+- Before any live cycle, run the offline dry-run first and confirm the
+  reconciled `./state/` matches the API's open positions. If state and the
+  venue disagree, stop and reconcile manually — never delete state to "fix"
+  a mismatch, because the persisted `client_order_id` counter is what
+  prevents duplicate orders after a restart. Check days-to-expiry on held
+  contracts every cycle too: the exit-3-days-before-expiry rule only works
+  if it is enforced on positions opened at the short end of the 7-21 day
+  window, where expiry arrives inside a single max-hold period.
+
 ## License
 
 MIT
