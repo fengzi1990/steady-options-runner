@@ -1,5 +1,10 @@
 # Steady Options Runner
 
+[![make.fun · predicted-options-all-week-01](https://make.fun/badge/predicted-options-all-week-01.svg)](https://make.fun/bounty/predicted-options-all-week-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-options-all-week-01)
+[![rank](https://make.fun/badge/predicted-options-all-week-01/fengzi1990/steady-options-runner/rank.svg)](https://make.fun/bounty/predicted-options-all-week-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=predicted-options-all-week-01)
+[![reward](https://make.fun/badge/predicted-options-all-week-01/fengzi1990/steady-options-runner/reward.svg)](https://make.fun/bounty/predicted-options-all-week-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-options-all-week-01)
+
+
 Live options paper-trading bot for the make.fun predicted.gg race
 (US listed options on Alpaca OPRA + Deribit crypto options, defined-risk
 long premium only, small size, hard stops).
